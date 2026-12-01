@@ -398,6 +398,27 @@ def _flatten(d: dict[str, Any], prefix: str = "") -> dict[str, float]:
     return out
 
 
+def _sizing_sentence(res: dict[str, Any]) -> str:
+    """Constat factuel sur le dimensionnement (dev-test), sans enjoliver."""
+    std_cut = np.mean(
+        [
+            1 - r["b"]["model"]["std_trade_bps"] / r["b"]["constant"]["std_trade_bps"]
+            for r in res.values()
+        ]
+    )
+    dd = [
+        f"{rule} {r['b']['constant']['max_dd_pct']:.1f} → {r['b']['model']['max_dd_pct']:.1f} %"
+        for rule, r in res.items()
+    ]
+    return (
+        f"Le dimensionnement par l'ampleur prédite réduit bien l'écart-type par trade "
+        f"(−{std_cut:.0%} en moyenne) mais ne réduit pas le drawdown de façon nette "
+        f"(constante → modèle : {' ; '.join(dd)}) : avec une espérance négative, le drawdown "
+        "est dicté par l'accumulation des frais, pas par la variance. Il ne rend aucune règle "
+        "rentable."
+    )
+
+
 # --------------------------------------------------------------------------- principal
 
 
@@ -472,13 +493,7 @@ def run(
             "**NON, pas d'avantage exploitable après frais.** Aucun des 8 tests ne remplit les "
             "critères. Le filtre « mouvement notable prédit » ne crée pas de gain : sans "
             "information sur la direction, un trade en période agitée reste un pari à espérance "
-            "nulle avant frais, et négative après. "
-            + (
-                f"Le dimensionnement réduit le drawdown pour {len(dd_better)}/{len(RULES)} règles "
-                "(effet de gestion du risque), mais ne rend aucune règle rentable."
-                if dd_better
-                else "Le dimensionnement ne réduit pas non plus le drawdown de façon nette."
-            )
+            "nulle avant frais, et négative après. " + _sizing_sentence(periods[test_key])
         )
     summary = {
         "created_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
