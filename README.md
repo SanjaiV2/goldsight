@@ -11,8 +11,8 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Mise en place, source de données | ✅ |
-| 1 | Données propres, features, labels, tests anti-fuite | ⏳ |
-| 2 | Baselines + LightGBM, walk-forward | — |
+| 1 | Données propres, features, labels, tests anti-fuite | ✅ |
+| 2 | Baselines + LightGBM, walk-forward | ⏳ |
 | 3 | Seuil, frais, calibration, backtest | — |
 | 4 | Robustesse, verdict intermédiaire | — |
 | 5 | Application V1 (FastAPI + React) | — |
@@ -40,20 +40,42 @@ uv run goldsight-fetch --source yfinance  --start 2026-11-01 --end 2026-12-01   
 
 La commande affiche un rapport qualité et sort en code 1 si la structure est invalide.
 
+Construire le jeu de données (phase 1) :
+
+```bash
+uv run goldsight-build                       # brut → nettoyage → features → labels → Parquet
+uv run goldsight-build --threshold 0.0005    # autre seuil de zone neutre
+```
+
+```python
+from goldsight.dataset import load_dataset
+from goldsight.split import split_train_test
+
+dev, meta = load_dataset()            # 2016 → juin 2025 uniquement (jamais le coffre-fort)
+train, test = split_train_test(dev)   # train < 2023, test 2023 → juin 2025, purgé
+```
+
 ## Structure
 
 ```
 src/goldsight/
-  config.py          chemins, schéma standard, URL de la base
+  config.py          chemins, horizon, seuil, dates du coffre-fort, URL de la base
   db.py              connexion PostgreSQL
   data/
     sources.py       yfinance (GC=F) et Dukascopy (XAU/USD) → schéma standard UTC
     quality.py       contrôles UTC, alignement, OHLC, trous (week-end / pause / autres)
     storage.py       Parquet brut immuable + métadonnées de provenance
+    cleaning.py      retrait des bougies invalides et « plates » (cotations fantômes)
     fetch.py         CLI goldsight-fetch
-  features/  models/  backtest/  api/     (phases suivantes)
+  features/
+    indicators.py    32 features causales (rendements, MM, RSI, MACD, stoch, ATR, range…)
+    labels.py        cible close(T+4 h) par horodatage exact → hausse / baisse / neutre
+    leakage.py       détecteur générique de fuite du futur (troncature + perturbation)
+  split.py           découpage chronologique purgé, garde-fou anti-coffre-fort
+  dataset.py         pipeline complet, sauvegarde, load_dataset / load_holdout, CLI goldsight-build
+  models/  backtest/  api/     (phases suivantes)
 tests/               pytest ; `-m network` pour les tests qui touchent Internet
-data/raw|interim|processed               données locales (git-ignorées)
+data/raw|interim|processed|holdout       données locales (git-ignorées)
 ```
 
 **Schéma standard des bougies** : index `timestamp` en UTC = heure d'**ouverture** de la
@@ -86,13 +108,68 @@ Verdict : historique long, propre et en UTC. **Source de référence du projet.*
 - Défauts constatés sur novembre 2026 : séance de Thanksgiving **perdue** (33 bougies) et
   4 bougies décalées à **:30** le lendemain (séance courte).
 
-### Points d'attention pour la phase 1
+Les prix sont côté **bid** ; le spread sera estimé en phase 3 (téléchargement ask possible
+via `fetch_dukascopy(..., offer_side="ask")`).
 
-- Le marché a des trous : la cible « close à T+4 h » doit être cherchée **par horodatage**
-  (`T + 4 h`), pas par `shift(-4)` (qui sauterait le week-end et mélangerait les horizons).
-  Décider quoi faire quand T+4 h tombe dans un trou (probablement : pas de label).
-- Les prix sont côté **bid** ; le spread sera estimé en phase 3 (téléchargement ask possible
-  via `fetch_dukascopy(..., offer_side="ask")`).
+## Jeu de données : résultats de la phase 1
+
+### Convention temporelle
+
+La bougie `T` (horodatée à son ouverture) est connue à sa **clôture**, à T+1 h : c'est le
+moment de décision. Ses features n'utilisent que les bougies ≤ T. La cible est le close de
+la bougie `T+4 h`, connu 4 heures plus tard. `rendement = close(T+4h)/close(T) − 1` ;
+au-delà de ±seuil → hausse / baisse, sinon neutre (bornes incluses).
+
+### Chiffres (Dukascopy 2016 → nov. 2026)
+
+| Étape | Bougies / échantillons |
+|---|---|
+| Brut | 64 546 |
+| Retirées au nettoyage (bougies plates, volume ~0) | 47 |
+| Abandonnées : bougie T+4 h inexistante (pause, week-end, férié) | 4 728 |
+| Abandonnées : préchauffage des indicateurs (MM200) | 188 |
+| **Échantillons complets** | **59 583** (32 features) |
+| Purgés aux frontières (cible de l'autre côté) | 3 |
+
+| Segment | Période | Échantillons | hausse / baisse / neutre |
+|---|---|---|---|
+| dev / train | 2016-01-14 → 2022-12-30 | 38 128 | 43,5 % / 42,1 % / 14,4 % |
+| dev / test | 2023-01-02 → 2025-06-30 | 13 661 | 46,0 % / 40,4 % / 13,6 % |
+| 🔒 coffre-fort | 2025-07-01 → 2026-11-30 (17 mois) | 7 791 | *non affiché* |
+
+Seuil neutre **provisoire** : 0,04 % (≈ 2 × un spread typique) ; il sera fixé en phase 3
+avec le spread mesuré. Contrôle de bon sens sur le train : aucune feature n'a une corrélation
+de rang avec le rendement futur supérieure à 0,016 en valeur absolue (une valeur élevée
+trahirait une fuite ; une valeur aussi faible annonce aussi un signal, s'il existe, ténu).
+
+### Anti-triche (CLAUDE.md §4.3)
+
+- **Fuite du futur** : `tests/test_leakage.py` vérifie toutes les features par troncature
+  (recalcul sur le passé seul) et par perturbation (futur remplacé par du bruit), sur
+  données synthétiques, avec trous, et sur un extrait réel. Une contre-épreuve vérifie que le
+  détecteur attrape bien 4 fuites volontaires (`shift(-1)`, fenêtre centrée, moyenne globale,
+  `bfill`). Toute nouvelle feature doit passer par `find_leaky_features`.
+- **Découpage** : chronologique, sans mélange, avec **purge** : un échantillon n'appartient à
+  un segment que si son entrée T **et** sa cible T+4 h y sont.
+- **Normalisation** : aucune dans le jeu de données ; elle sera apprise sur le train de
+  chaque pli en phase 2.
+
+## 🔒 Le coffre-fort (holdout)
+
+Les données à partir du **1ᵉʳ juillet 2025** (`HOLDOUT_START` dans `config.py`) sont mises
+de côté pour **un seul** test final, quand le modèle et tous ses réglages seront figés.
+Les regarder avant, même « pour voir », contaminerait chaque décision suivante.
+
+- Fichier séparé `data/holdout/dataset_holdout.parquet`, en **lecture seule**.
+- `load_dataset()` ne renvoie jamais le coffre-fort ; `assert_no_holdout(df)` lève une
+  erreur si une entrée **ou une cible** touche la période : à appeler en tête de tout code
+  d'entraînement ou d'analyse (phases 2-4).
+- `load_holdout(raison)` refuse de s'ouvrir sans
+  `GOLDSIGHT_UNLOCK_HOLDOUT=TEST-FINAL-MODELE-FIGE`, et consigne chaque ouverture (date,
+  utilisateur, commit, raison) dans `data/holdout/ACCESS_LOG.txt`.
+- `goldsight-build` n'affiche jamais la répartition des labels du coffre-fort.
+- Limite connue : le fichier brut contient aussi cette période. **Règle d'équipe : aucune
+  analyse directe du brut postérieure au 2025-07-01.**
 
 ## Conventions d'équipe
 
