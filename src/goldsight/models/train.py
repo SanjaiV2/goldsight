@@ -373,7 +373,7 @@ def run(
     }
     write_report(summary, report_dir / "phase2.md")
     (report_dir / "phase2.json").write_text(
-        json.dumps(_jsonable(summary), indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(_jsonable(summary), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     return summary
 
