@@ -21,6 +21,8 @@ Choix de conception :
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
@@ -33,6 +35,13 @@ SMA_WINDOWS = (20, 50, 200)
 RETURN_LAGS = (1, 4, 24)
 VOL_WINDOWS = (24, 120)
 RANGE_WINDOWS = (24, 120)
+# Volatilité récente (ajout du pivot « ampleur ») : la volatilité est auto-corrélée.
+RV_WINDOWS = (4, 12, 48, 240)  # volatilité réalisée sur N bougies
+EXTRA_ATR_PERIODS = (4, 48)
+PARKINSON_WINDOW = 24
+SEASONAL_DAYS = 20  # profondeur de la moyenne saisonnière par heure (≈ 4 semaines de séances)
+SEASONAL_MIN_DAYS = 10
+SEASONAL_STALE_BARS = 120  # au-delà, une heure non cotée récemment est ignorée
 
 
 def _wilder(series: pd.Series, period: int) -> pd.Series:
@@ -56,6 +65,38 @@ def true_range(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
     prev_close = close.shift(1)
     return pd.concat([high - low, (high - prev_close).abs(), (low - prev_close).abs()], axis=1).max(
         axis=1
+    )
+
+
+def seasonal_abs_return(abs_ret: pd.Series, horizon: int = 4) -> tuple[pd.Series, pd.Series]:
+    """Saisonnalité intrajournalière de la volatilité, sans regarder le futur.
+
+    Pour chaque heure UTC k, moyenne de |rendement 1 h| des SEASONAL_DAYS dernières bougies
+    cotées à l'heure k (fenêtre glissante restreinte à cette heure). Ces moyennes sont
+    reportées dans le temps par `ffill` (causal) : à l'instant T, la valeur pour l'heure
+    h+1 est celle calculée à la dernière bougie de l'heure h+1 déjà passée (la veille).
+
+    Renvoie (`seas_cur` : heure courante, `seas_next4` : moyenne des 4 heures suivantes).
+    """
+    hours = abs_ret.index.hour
+    wide = pd.DataFrame(np.nan, index=abs_ret.index, columns=range(24))
+    for k in range(24):
+        same_hour = abs_ret[hours == k]
+        if len(same_hour):
+            wide.loc[same_hour.index, k] = (
+                same_hour.rolling(SEASONAL_DAYS, min_periods=SEASONAL_MIN_DAYS).mean().to_numpy()
+            )
+    wide = wide.ffill(limit=SEASONAL_STALE_BARS)
+    arr = wide.to_numpy()
+    rows = np.arange(len(arr))[:, None]
+    cur = arr[np.arange(len(arr)), hours]
+    nxt = arr[rows, (np.asarray(hours)[:, None] + np.arange(1, horizon + 1)) % 24]
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)  # lignes entièrement NaN
+        next_mean = np.nanmean(nxt, axis=1)
+    return (
+        pd.Series(cur, index=abs_ret.index),
+        pd.Series(next_mean, index=abs_ret.index),
     )
 
 
@@ -121,6 +162,26 @@ def build_features(bars: pd.DataFrame) -> pd.DataFrame:
 
     # --- trou avant la bougie (1 = continuité normale, ~49 après un week-end)
     f["gap_hours"] = bars.index.to_series().diff().dt.total_seconds().to_numpy() / 3600
+
+    # --- volatilité récente (pivot « ampleur du mouvement »)
+    r1 = f["logret_1"]
+    f["abs_logret_1"] = r1.abs()
+    f["abs_logret_4"] = f["logret_4"].abs()
+    for n in RV_WINDOWS:  # volatilité réalisée = racine de la moyenne des rendements²
+        f[f"rv_{n}"] = np.sqrt((r1**2).rolling(n).mean())
+    tr = true_range(h, l, c)
+    for n in EXTRA_ATR_PERIODS:
+        f[f"atr_{n}_pct"] = _wilder(tr, n) / c
+    # estimateur de Parkinson (utilise high/low : plus efficace que les seuls closes)
+    hl2 = np.log(h / l) ** 2
+    f[f"parkinson_{PARKINSON_WINDOW}"] = np.sqrt(
+        hl2.rolling(PARKINSON_WINDOW).mean() / (4 * np.log(2))
+    )
+    # changement de régime : volatilité courte / longue
+    f["rv_ratio_12_240"] = f["rv_12"] / f["rv_240"]
+    f["atr_ratio_14_48"] = f["atr_14_pct"] / f["atr_48_pct"]
+    # saisonnalité horaire de la volatilité (session Asie / Europe / US)
+    f["seas_cur"], f["seas_next4"] = seasonal_abs_return(f["abs_logret_1"])
 
     return f.astype("float64")
 

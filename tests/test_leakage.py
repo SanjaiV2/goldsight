@@ -63,7 +63,7 @@ def test_nettoyage_causal(long_gold_bars: pd.DataFrame) -> None:
 
 
 def test_aucune_colonne_de_label_parmi_les_features() -> None:
-    interdites = {"target_time", "close_future", "future_return", "label", "label_code"}
+    interdites = {"target_time", "close_future", "future_return", "move_abs", "label", "label_code"}
     assert interdites.isdisjoint(FEATURE_COLUMNS)
     assert "close" not in FEATURE_COLUMNS  # pas de niveau de prix brut
 
