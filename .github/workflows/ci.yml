@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: goldsight
+          POSTGRES_PASSWORD: goldsight
+          POSTGRES_DB: goldsight
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U goldsight"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://goldsight:goldsight@localhost:5432/goldsight
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Installer les dépendances (figées par uv.lock)
+        run: uv sync --frozen
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Format (black)
+        run: uv run black --check .
+
+      - name: Tests (hors réseau ; le test PostgreSQL tourne grâce au service)
+        run: uv run pytest --cov=goldsight --cov-report=term-missing
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t goldsight:ci .
