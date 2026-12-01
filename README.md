@@ -12,15 +12,16 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 |---|---|---|
 | 0 | Mise en place, source de données | ✅ |
 | 1 | Données propres, features, labels, tests anti-fuite | ✅ |
-| 2 | Baselines + LightGBM, walk-forward | ⏳ |
-| 3 | Seuil, frais, calibration, backtest | — |
+| 2 | Baselines + LightGBM, walk-forward | ✅ verdict : ne bat pas les baselines |
+| 3 | Seuil, frais, calibration, backtest | ⏳ |
 | 4 | Robustesse, verdict intermédiaire | — |
 | 5 | Application V1 (FastAPI + React) | — |
 | 6 | Test démo 1 semaine | — |
 
 ## Démarrage
 
-Prérequis : [uv](https://docs.astral.sh/uv/), Docker (pour PostgreSQL).
+Prérequis : [uv](https://docs.astral.sh/uv/), Docker (pour PostgreSQL) et, sur macOS,
+`brew install libomp` (runtime OpenMP requis par LightGBM).
 
 ```bash
 uv sync                          # installe Python 3.12 + dépendances figées (uv.lock)
@@ -55,6 +56,13 @@ dev, meta = load_dataset()            # 2016 → juin 2025 uniquement (jamais le
 train, test = split_train_test(dev)   # train < 2023, test 2023 → juin 2025, purgé
 ```
 
+Entraîner et évaluer (phase 2), puis consulter les essais dans MLflow :
+
+```bash
+uv run goldsight-train                                        # ~1 min, écrit reports/phase2.md
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db      # http://127.0.0.1:5000
+```
+
 ## Structure
 
 ```
@@ -71,10 +79,18 @@ src/goldsight/
     indicators.py    32 features causales (rendements, MM, RSI, MACD, stoch, ATR, range…)
     labels.py        cible close(T+4 h) par horodatage exact → hausse / baisse / neutre
     leakage.py       détecteur générique de fuite du futur (troncature + perturbation)
+  models/
+    evaluation.py    métriques honnêtes + IC bootstrap en blocs hebdomadaires
+    baselines.py     hasard, classe majoritaire, tendance MM200
+    estimators.py    logistique, LightGBM et leurs petites grilles déclarées à l'avance
+    walk_forward.py  validation glissante purgée (2018 → 2022) dans le train
+    tracking.py      MLflow (SQLite locale mlflow.db par défaut)
+    train.py         CLI goldsight-train : protocole complet + rapport + verdict
   split.py           découpage chronologique purgé, garde-fou anti-coffre-fort
   dataset.py         pipeline complet, sauvegarde, load_dataset / load_holdout, CLI goldsight-build
-  models/  backtest/  api/     (phases suivantes)
+  backtest/  api/   (phases suivantes)
 tests/               pytest ; `-m network` pour les tests qui touchent Internet
+reports/             rapports de résultats versionnés (phase2.md, phase2.json)
 data/raw|interim|processed|holdout       données locales (git-ignorées)
 ```
 
@@ -153,6 +169,37 @@ trahirait une fuite ; une valeur aussi faible annonce aussi un signal, s'il exis
   un segment que si son entrée T **et** sa cible T+4 h y sont.
 - **Normalisation** : aucune dans le jeu de données ; elle sera apprise sur le train de
   chaque pli en phase 2.
+
+## Modèles : résultats de la phase 2
+
+Rapport complet : [`reports/phase2.md`](reports/phase2.md). Protocole : sélection de la
+configuration par validation glissante **dans le train** (log-loss moyen, 4 configs par
+famille déclarées à l'avance), puis **une seule** évaluation sur le dev-test (2023 → juin
+2025). Critères de verdict écrits dans le code avant l'exécution. Résultats déterministes
+(deux exécutions → chiffres identiques).
+
+| Dev-test | Accuracy | vs majoritaire (IC 95 %) | Acc. signaux | Direction des signaux | Log-loss |
+|---|---|---|---|---|---|
+| Hasard | 43,1 % | −3,0 % | 43,1 % | 49,8 % | — |
+| **Toujours hausse** | **46,0 %** | 0 | **46,0 %** | **52,7 %** | 0,996 (climatologie) |
+| Tendance MM200 | 44,5 % | −1,5 % | 44,5 % | 51,6 % | — |
+| Logistique (C=0,01) | 45,0 % | −1,0 % [−2,5 ; +0,5] | 45,0 % | 51,8 % | 0,979 |
+| LightGBM (7 feuilles, 150 arbres) | 45,3 % | −0,7 % [−2,4 ; +1,1] | 45,3 % | 52,3 % | 0,979 |
+
+**Verdict : NON, aucun modèle ne bat les baselines.** Ni l'accuracy globale ni celle des
+signaux ne dépassent « toujours hausse » ; les intervalles de confiance contiennent 0 et
+penchent du côté négatif. En validation glissante, l'avantage moyen (+0,3 à +1,1 point) ne
+tient que sur 3 plis sur 5.
+
+Points à garder en tête (hypothèses, **non vérifiées**) :
+- le log-loss des deux modèles est meilleur que la climatologie (0,979 contre 0,996) alors
+  que la direction n'est pas mieux prédite : les probabilités contiennent peut-être une
+  information sur l'**amplitude** (neutre ou non, régime de volatilité) plutôt que sur le
+  sens. Le décalage de distribution entre train (43,5 % de hausse) et dev-test (46 %)
+  pénalise aussi la climatologie. À examiner en phase 3 **en validation glissante dans le
+  train**, pas sur le dev-test ;
+- les modèles prédisent presque toujours hausse ou baisse (couverture ~99,5 %) : le choix
+  d'un seuil de probabilité pour émettre un signal relève de la phase 3 (calibration).
 
 ## 🔒 Le coffre-fort (holdout)
 
