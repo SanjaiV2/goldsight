@@ -18,6 +18,9 @@ dependencies = [
     "scikit-learn>=1.5",
     "lightgbm>=4.5",
     "mlflow>=2.17",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "apscheduler>=3.10,<4",
 ]
 
 [dependency-groups]
@@ -27,6 +30,7 @@ dev = [
     "ruff>=0.8",
     "black>=24.10",
     "pre-commit>=4.0",
+    "httpx>=0.27",
 ]
 
 [project.scripts]
@@ -35,6 +39,8 @@ goldsight-build = "goldsight.dataset:main"
 goldsight-train = "goldsight.models.train:main"
 goldsight-train-magnitude = "goldsight.magnitude.train:main"
 goldsight-backtest = "goldsight.backtest.experiment:main"
+goldsight-train-radar = "goldsight.radar.model:main"
+goldsight-radar = "goldsight.radar.api:main"
 
 [build-system]
 requires = ["uv_build>=0.11.30,<0.12.0"]
