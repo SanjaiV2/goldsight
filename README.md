@@ -1,7 +1,10 @@
 # GOLDSIGHT
 
 Estimation **honnête et calibrée** de la probabilité que le gold (XAU/USD) monte ou
-descende sur les 4 prochaines heures (bougies H1). Outil d'analyse et d'expérimentation :
+descende sur les 4 prochaines heures (bougies H1).
+
+> **Pivot (après la phase 2)** : la direction n'étant pas prévisible (baselines non battues),
+> on prédit désormais l'**ampleur** du mouvement sur 4 h : « notable » ou « calme ». Outil d'analyse et d'expérimentation :
 **pas de conseil d'investissement, pas d'exécution automatique d'ordres.**
 
 Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
@@ -13,6 +16,7 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 | 0 | Mise en place, source de données | ✅ |
 | 1 | Données propres, features, labels, tests anti-fuite | ✅ |
 | 2 | Baselines + LightGBM, walk-forward | ✅ verdict : ne bat pas les baselines |
+| Pivot | Ampleur du mouvement (notable / calme) vs persistance | ✅ verdict : bat la persistance (marge faible au-delà de « persistance + heure ») |
 | 3 | Seuil, frais, calibration, backtest | ⏳ |
 | 4 | Robustesse, verdict intermédiaire | — |
 | 5 | Application V1 (FastAPI + React) | — |
@@ -63,6 +67,14 @@ uv run goldsight-train                                        # ~1 min, écrit r
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db      # http://127.0.0.1:5000
 ```
 
+Pivot « ampleur » (écrit `reports/magnitude.md`), puis l'ablation post-hoc :
+
+```bash
+uv run goldsight-train-magnitude                  # seuil « notable » = médiane du train
+uv run goldsight-train-magnitude --quantile 0.6   # autre définition de « notable »
+uv run python -m goldsight.magnitude.ablation     # d'où vient l'avantage (train seulement)
+```
+
 ## Structure
 
 ```
@@ -76,7 +88,8 @@ src/goldsight/
     cleaning.py      retrait des bougies invalides et « plates » (cotations fantômes)
     fetch.py         CLI goldsight-fetch
   features/
-    indicators.py    32 features causales (rendements, MM, RSI, MACD, stoch, ATR, range…)
+    indicators.py    45 features causales (rendements, MM, RSI, MACD, stoch, ATR, range,
+                     volatilité réalisée multi-fenêtres, Parkinson, saisonnalité horaire…)
     labels.py        cible close(T+4 h) par horodatage exact → hausse / baisse / neutre
     leakage.py       détecteur générique de fuite du futur (troncature + perturbation)
   models/
@@ -86,11 +99,18 @@ src/goldsight/
     walk_forward.py  validation glissante purgée (2018 → 2022) dans le train
     tracking.py      MLflow (SQLite locale mlflow.db par défaut)
     train.py         CLI goldsight-train : protocole complet + rapport + verdict
+  magnitude/         pivot « ampleur »
+    target.py        notable / calme, seuil = quantile du train de chaque pli
+    baselines.py     majoritaire, persistance (4 mesures), saisonnalité horaire, persistance + heure
+    evaluation.py    AUC, log-loss, Brier, ECE + fiabilité, comparaisons appariées bootstrap
+    models.py        logistique (log des volatilités) et LightGBM binaires
+    train.py         CLI goldsight-train-magnitude : protocole + rapport + verdict
+    ablation.py      ablation post-hoc des groupes de features (train seulement)
   split.py           découpage chronologique purgé, garde-fou anti-coffre-fort
   dataset.py         pipeline complet, sauvegarde, load_dataset / load_holdout, CLI goldsight-build
   backtest/  api/   (phases suivantes)
 tests/               pytest ; `-m network` pour les tests qui touchent Internet
-reports/             rapports de résultats versionnés (phase2.md, phase2.json)
+reports/             rapports de résultats versionnés (phase2, magnitude, ablation)
 data/raw|interim|processed|holdout       données locales (git-ignorées)
 ```
 
@@ -200,6 +220,45 @@ Points à garder en tête (hypothèses, **non vérifiées**) :
   train**, pas sur le dev-test ;
 - les modèles prédisent presque toujours hausse ou baisse (couverture ~99,5 %) : le choix
   d'un seuil de probabilité pour émettre un signal relève de la phase 3 (calibration).
+
+## Pivot « ampleur » : résultats
+
+Rapports : [`reports/magnitude.md`](reports/magnitude.md) (verdict, calibration, matrices
+de confusion) et [`reports/magnitude_ablation.md`](reports/magnitude_ablation.md).
+
+**Cible** : `notable` si |close(T+4h)/close(T) − 1| > seuil, seuil = médiane des ampleurs du
+train (**0,161 %** sur 2016-2022, ≈ 4 × le seuil neutre provisoire), recalculé dans chaque pli.
+Même rigueur qu'en phase 2 : coffre-fort jamais touché, sélection en validation glissante
+dans le train, **une** évaluation sur le dev-test, critères déclarés avant l'exécution.
+13 features de volatilité ajoutées (volatilité réalisée 4/12/48/240 h, ATR 4/48, Parkinson,
+ratios de régime, |rendements| récents, volatilité saisonnière de l'heure courante et des 4
+heures suivantes), toutes validées par les tests anti-fuite.
+
+| Dev-test (2023 → juin 2025) | AUC | Log-loss | Accuracy | ECE |
+|---|---|---|---|---|
+| Majoritaire | 0,500 | 0,693 | 47,0 % | — |
+| Saisonnalité horaire | 0,641 | 0,660 | 59,7 % | 0,030 |
+| Persistance (ATR 14 h, meilleure des 4 mesures en validation) | 0,590 | 0,678 | 55,9 % | 0,019 |
+| **Persistance + heure** | **0,683** | **0,637** | **63,7 %** | 0,025 |
+| Logistique | 0,693 | 0,631 | 64,6 % | 0,018 |
+| LightGBM | 0,698 | 0,627 | 64,7 % | 0,021 |
+
+**Verdict : OUI, on bat la persistance**, sur les 3 critères (ΔAUC +0,10 à +0,11, IC 95 %
+entièrement positif ; log-loss meilleur ; 5 plis / 5). **Et aussi « persistance + heure »**,
+mais de peu : ΔAUC +0,009 (logistique) à +0,015 (LightGBM), +1 point d'accuracy, IC > 0,
+4 plis / 5. Probabilités bien calibrées (ECE ≈ 0,02).
+
+Ce qu'il faut en retenir honnêtement :
+- l'essentiel de l'écart avec la persistance seule vient de la **saisonnalité horaire** :
+  l'ampleur médiane sur 4 h varie d'un facteur 4 selon l'heure (0,07 % à 19 h UTC, 0,28 % à
+  11 h UTC, fenêtre de l'ouverture de New York). Une volatilité récente « ignore » l'heure qui
+  vient ; à heure fixe elle redevient informative (Spearman 0,24) ;
+- l'ablation (post-hoc, train seulement) montre que **les 32 features techniques d'origine
+  n'apportent rien** : « volatilité + heure » (18 features) fait aussi bien que les 45. Le petit
+  plus sur « persistance + heure » vient de la combinaison de plusieurs fenêtres de volatilité :
+  utile, mais classique (esprit des modèles HAR) ;
+- prédire l'ampleur **ne dit rien du sens** : la valeur pratique (taille de position, stop,
+  « ne pas trader quand c'est calme ») reste à démontrer par un backtest avec frais (phase 3).
 
 ## 🔒 Le coffre-fort (holdout)
 

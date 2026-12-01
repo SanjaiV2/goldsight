@@ -1,0 +1,739 @@
+{
+  "created_at": "2026-12-01 22:55 UTC",
+  "git_commit": "48d5447",
+  "quantile": 0.5,
+  "threshold": 0.0016063377912692856,
+  "train_notable_rate": 0.4999868707822388,
+  "test_notable_rate": 0.5298294414757339,
+  "persistence_name": "persistance atr_14_pct",
+  "persistence_hour_name": "persistance atr_14_pct + heure",
+  "walk_forward": [
+    {
+      "name": "majoritaire",
+      "family": "baseline",
+      "params": {},
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.0,
+        "accuracy": 0.4755884564922993,
+        "balanced_accuracy": 0.5,
+        "auc": 0.5,
+        "log_loss": 0.6931471481321,
+        "brier": 0.2499999837860777,
+        "ece": 0.0,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "saisonnalité horaire",
+      "family": "baseline",
+      "params": {},
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.536247963681358,
+        "accuracy": 0.5911605771318527,
+        "balanced_accuracy": 0.5897961450990326,
+        "auc": 0.6327430435007356,
+        "log_loss": 0.6629914079583921,
+        "brier": 0.2354170917883362,
+        "ece": 0.05982309579416165,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "persistance abs_logret_4",
+      "family": "persistance",
+      "params": {
+        "feature": "abs_logret_4"
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5917254414347115,
+        "accuracy": 0.5385636763171066,
+        "balanced_accuracy": 0.5279320835709125,
+        "auc": 0.5420919996362349,
+        "log_loss": 0.6898245893744696,
+        "brier": 0.24832406464927156,
+        "ece": 0.05513121388739015,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "persistance rv_12",
+      "family": "persistance",
+      "params": {
+        "feature": "rv_12"
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5270677462422441,
+        "accuracy": 0.5257875156599308,
+        "balanced_accuracy": 0.5048839893907542,
+        "auc": 0.5118945092436602,
+        "log_loss": 0.6905980385017478,
+        "brier": 0.248739744748861,
+        "ece": 0.05932938016750039,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "persistance vol_24",
+      "family": "persistance",
+      "params": {
+        "feature": "vol_24"
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5401184874973995,
+        "accuracy": 0.5549543781838581,
+        "balanced_accuracy": 0.529636782742386,
+        "auc": 0.5513106862593068,
+        "log_loss": 0.6820462756844374,
+        "brier": 0.24457411188051031,
+        "ece": 0.04033684369726681,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "persistance atr_14_pct",
+      "family": "persistance",
+      "params": {
+        "feature": "atr_14_pct"
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5385632757859764,
+        "accuracy": 0.5564106186697931,
+        "balanced_accuracy": 0.5248435534163984,
+        "auc": 0.5493985309414621,
+        "log_loss": 0.6797672991494829,
+        "brier": 0.24352955955536534,
+        "ece": 0.036920047797756574,
+        "threshold": 0.0015260864273779484
+      },
+      "selected": true
+    },
+    {
+      "name": "persistance atr_14_pct + heure",
+      "family": "baseline",
+      "params": {
+        "feature": "atr_14_pct"
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.560992261569272,
+        "accuracy": 0.6217521425567771,
+        "balanced_accuracy": 0.6011397747202044,
+        "auc": 0.6580190624886821,
+        "log_loss": 0.6432734804382636,
+        "brier": 0.2262891162601964,
+        "ece": 0.03130014290210407,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "logistique {'C': 0.01}",
+      "family": "logistique",
+      "params": {
+        "C": 0.01
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5522442888229134,
+        "accuracy": 0.6271935123120114,
+        "balanced_accuracy": 0.6054917342334954,
+        "auc": 0.6660309681751595,
+        "log_loss": 0.6409351708418478,
+        "brier": 0.22495321203829058,
+        "ece": 0.035388436296464716,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "logistique {'C': 0.1}",
+      "family": "logistique",
+      "params": {
+        "C": 0.1
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.55772089818596,
+        "accuracy": 0.6283614394448148,
+        "balanced_accuracy": 0.6065054664712,
+        "auc": 0.6658149757293946,
+        "log_loss": 0.6402589084922872,
+        "brier": 0.22471511056220866,
+        "ece": 0.03313509806881615,
+        "threshold": 0.0015260864273779484
+      },
+      "selected": true
+    },
+    {
+      "name": "logistique {'C': 1.0}",
+      "family": "logistique",
+      "params": {
+        "C": 1.0
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.5593643080122481,
+        "accuracy": 0.6281778651623989,
+        "balanced_accuracy": 0.6063041971336827,
+        "auc": 0.6653925731435391,
+        "log_loss": 0.640357839925667,
+        "brier": 0.22478346393372642,
+        "ece": 0.03245183050239161,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "lightgbm {'num_leaves': 7, 'n_estimators': 150}",
+      "family": "lightgbm",
+      "params": {
+        "num_leaves": 7,
+        "n_estimators": 150
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.6002500271251486,
+        "accuracy": 0.6255159352844158,
+        "balanced_accuracy": 0.5993218574631614,
+        "auc": 0.6622028613176395,
+        "log_loss": 0.6429486773358315,
+        "brier": 0.22599020552338717,
+        "ece": 0.03641496357041585,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "lightgbm {'num_leaves': 7, 'n_estimators': 500}",
+      "family": "lightgbm",
+      "params": {
+        "num_leaves": 7,
+        "n_estimators": 500
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.6053452655752402,
+        "accuracy": 0.6247440990152804,
+        "balanced_accuracy": 0.599894107689005,
+        "auc": 0.6620786785405606,
+        "log_loss": 0.6409476750547715,
+        "brier": 0.22528466487775645,
+        "ece": 0.03091286380995744,
+        "threshold": 0.0015260864273779484
+      },
+      "selected": true
+    },
+    {
+      "name": "lightgbm {'num_leaves': 31, 'n_estimators': 150}",
+      "family": "lightgbm",
+      "params": {
+        "num_leaves": 31,
+        "n_estimators": 150
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.6046509358352588,
+        "accuracy": 0.6243460339917519,
+        "balanced_accuracy": 0.5993994531685175,
+        "auc": 0.6610305059681947,
+        "log_loss": 0.6420347166780498,
+        "brier": 0.22566441399456244,
+        "ece": 0.02936040221981596,
+        "threshold": 0.0015260864273779484
+      }
+    },
+    {
+      "name": "lightgbm {'num_leaves': 31, 'n_estimators': 500}",
+      "family": "lightgbm",
+      "params": {
+        "num_leaves": 31,
+        "n_estimators": 500
+      },
+      "means": {
+        "n": 5479.0,
+        "notable_rate": 0.5244115435077007,
+        "predicted_notable_rate": 0.6077857818117506,
+        "accuracy": 0.6210227270390936,
+        "balanced_accuracy": 0.5981875488690833,
+        "auc": 0.6511657466823444,
+        "log_loss": 0.6475829945431972,
+        "brier": 0.22824937159707498,
+        "ece": 0.03568141761176665,
+        "threshold": 0.0015260864273779484
+      }
+    }
+  ],
+  "dev_test": {
+    "majoritaire": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.0,
+      "accuracy": 0.47017055852426615,
+      "balanced_accuracy": 0.5,
+      "auc": 0.5,
+      "log_loss": 0.6931487474536296,
+      "brier": 0.25000078344684207,
+      "ece": 0.0,
+      "confusion": [
+        [
+          6423,
+          0
+        ],
+        [
+          7238,
+          0
+        ]
+      ]
+    },
+    "saisonnalité horaire": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.5635019398287094,
+      "accuracy": 0.5966620305980529,
+      "balanced_accuracy": 0.5932053104954016,
+      "auc": 0.6406182478285393,
+      "log_loss": 0.6595540151586576,
+      "brier": 0.23375231040500527,
+      "ece": 0.029782158713159926,
+      "confusion": [
+        [
+          3438,
+          2985
+        ],
+        [
+          2525,
+          4713
+        ]
+      ]
+    },
+    "persistance atr_14_pct": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.5529609838225605,
+      "accuracy": 0.5593294780762755,
+      "balanced_accuracy": 0.5563705178917796,
+      "auc": 0.5899143108639565,
+      "log_loss": 0.6780159846923435,
+      "brier": 0.24259012855619072,
+      "ece": 0.01874218170897296,
+      "confusion": [
+        [
+          3255,
+          3168
+        ],
+        [
+          2852,
+          4386
+        ]
+      ]
+    },
+    "persistance atr_14_pct + heure": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.5633555376619575,
+      "accuracy": 0.6373618329551277,
+      "balanced_accuracy": 0.6340592536742675,
+      "auc": 0.6833118683516688,
+      "log_loss": 0.6373231011246884,
+      "brier": 0.2234456196421524,
+      "ece": 0.02466315542141679,
+      "confusion": [
+        [
+          3717,
+          2706
+        ],
+        [
+          2248,
+          4990
+        ]
+      ]
+    },
+    "logistique": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.5757265207525072,
+      "accuracy": 0.6459263597101237,
+      "balanced_accuracy": 0.6419136967921092,
+      "auc": 0.6926465218921518,
+      "log_loss": 0.6305928922465633,
+      "brier": 0.22036428249569223,
+      "ece": 0.017957313597502224,
+      "confusion": [
+        [
+          3691,
+          2732
+        ],
+        [
+          2105,
+          5133
+        ]
+      ]
+    },
+    "lightgbm": {
+      "n": 13661.0,
+      "notable_rate": 0.5298294414757339,
+      "predicted_notable_rate": 0.6283580996998755,
+      "accuracy": 0.6473171802942683,
+      "balanced_accuracy": 0.6401583284924734,
+      "auc": 0.6983724170662069,
+      "log_loss": 0.6272969382469702,
+      "brier": 0.21882130285267917,
+      "ece": 0.020663634951377054,
+      "confusion": [
+        [
+          3341,
+          3082
+        ],
+        [
+          1736,
+          5502
+        ]
+      ]
+    }
+  },
+  "reliability": {
+    "persistance atr_14_pct": [
+      {
+        "p_moyenne": 0.3946160139868722,
+        "frequence_observee": 0.39575713240673005,
+        "n": 1367
+      },
+      {
+        "p_moyenne": 0.4428854221464669,
+        "frequence_observee": 0.45168374816983897,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.4666967160392734,
+        "frequence_observee": 0.5095168374816984,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.48414435908252923,
+        "frequence_observee": 0.5014641288433382,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5004085792234416,
+        "frequence_observee": 0.4890190336749634,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5162024859055757,
+        "frequence_observee": 0.5161054172767203,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5344173875755922,
+        "frequence_observee": 0.5519765739385066,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5560554850273461,
+        "frequence_observee": 0.5585651537335286,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5847850001110132,
+        "frequence_observee": 0.6068814055636896,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6537196413793485,
+        "frequence_observee": 0.7174231332357247,
+        "n": 1366
+      }
+    ],
+    "persistance atr_14_pct + heure": [
+      {
+        "p_moyenne": 0.23162819981760116,
+        "frequence_observee": 0.19970738844184346,
+        "n": 1367
+      },
+      {
+        "p_moyenne": 0.3601232917328783,
+        "frequence_observee": 0.37481698389458273,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.42430769087033743,
+        "frequence_observee": 0.40483162518301613,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.467316626003312,
+        "frequence_observee": 0.479502196193265,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5045487032128626,
+        "frequence_observee": 0.5329428989751098,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5400088632093075,
+        "frequence_observee": 0.5775988286969254,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5787302223658755,
+        "frequence_observee": 0.6054172767203514,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.622831541049423,
+        "frequence_observee": 0.6669106881405563,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6734945272182679,
+        "frequence_observee": 0.7027818448023426,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.7563387757673535,
+        "frequence_observee": 0.7540263543191801,
+        "n": 1366
+      }
+    ],
+    "logistique": [
+      {
+        "p_moyenne": 0.20324161634226542,
+        "frequence_observee": 0.1850768105340161,
+        "n": 1367
+      },
+      {
+        "p_moyenne": 0.3434830800607373,
+        "frequence_observee": 0.3374816983894583,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.41298095772002563,
+        "frequence_observee": 0.424597364568082,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.46576923024217215,
+        "frequence_observee": 0.47218155197657397,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5109341325110105,
+        "frequence_observee": 0.5314787701317716,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5530258066780926,
+        "frequence_observee": 0.5849194729136163,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5945878047081138,
+        "frequence_observee": 0.6332357247437774,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6403747962986447,
+        "frequence_observee": 0.6764275256222547,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.692539669266676,
+        "frequence_observee": 0.6932650073206442,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.7693966464383767,
+        "frequence_observee": 0.7598828696925329,
+        "n": 1366
+      }
+    ],
+    "lightgbm": [
+      {
+        "p_moyenne": 0.2042128578943102,
+        "frequence_observee": 0.19458668617410388,
+        "n": 1367
+      },
+      {
+        "p_moyenne": 0.34717423320433677,
+        "frequence_observee": 0.31551976573938506,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.42822775012315717,
+        "frequence_observee": 0.4055636896046852,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.48751795524416036,
+        "frequence_observee": 0.4882869692532943,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5320590054685094,
+        "frequence_observee": 0.5146412884333821,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.5687310579518812,
+        "frequence_observee": 0.5922401171303074,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6044465851336224,
+        "frequence_observee": 0.6383601756954612,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6473386373216268,
+        "frequence_observee": 0.6793557833089312,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.6880096096571356,
+        "frequence_observee": 0.7152269399707174,
+        "n": 1366
+      },
+      {
+        "p_moyenne": 0.7469025458819841,
+        "frequence_observee": 0.7547584187408491,
+        "n": 1366
+      }
+    ]
+  },
+  "verdicts": {
+    "logistique": {
+      "params": {
+        "C": 0.1
+      },
+      "persistance": {
+        "comparison": {
+          "auc": {
+            "delta": 0.1027322110281953,
+            "ci_low": 0.08395016652959236,
+            "ci_high": 0.12264178353929026
+          },
+          "log_loss": {
+            "delta": 0.04742309244578028,
+            "ci_low": 0.04052390508937729,
+            "ci_high": 0.05362069821987429
+          },
+          "accuracy": {
+            "delta": 0.08659688163384818,
+            "ci_low": 0.07034634140133238,
+            "ci_high": 0.1028923973790231
+          }
+        },
+        "verdict": {
+          "v1": true,
+          "v2": true,
+          "v3": true,
+          "wf_wins": 5,
+          "beats": true
+        }
+      },
+      "persistance_heure": {
+        "comparison": {
+          "auc": {
+            "delta": 0.009334653540483018,
+            "ci_low": 0.004626721232388939,
+            "ci_high": 0.014157676931354274
+          },
+          "log_loss": {
+            "delta": 0.006730208878125274,
+            "ci_low": 0.004437411839482569,
+            "ci_high": 0.008977347533091252
+          },
+          "accuracy": {
+            "delta": 0.008564526754995973,
+            "ci_low": 0.002971377283898605,
+            "ci_high": 0.014097821746631824
+          }
+        },
+        "verdict": {
+          "v1": true,
+          "v2": true,
+          "v3": true,
+          "wf_wins": 4,
+          "beats": true
+        }
+      }
+    },
+    "lightgbm": {
+      "params": {
+        "num_leaves": 7,
+        "n_estimators": 500
+      },
+      "persistance": {
+        "comparison": {
+          "auc": {
+            "delta": 0.10845810620225038,
+            "ci_low": 0.0896702213024961,
+            "ci_high": 0.1283742492643085
+          },
+          "log_loss": {
+            "delta": 0.050719046445373235,
+            "ci_low": 0.04427697865447692,
+            "ci_high": 0.05694289541435196
+          },
+          "accuracy": {
+            "delta": 0.08798770221799283,
+            "ci_low": 0.07193302079043992,
+            "ci_high": 0.10375456473301192
+          }
+        },
+        "verdict": {
+          "v1": true,
+          "v2": true,
+          "v3": true,
+          "wf_wins": 5,
+          "beats": true
+        }
+      },
+      "persistance_heure": {
+        "comparison": {
+          "auc": {
+            "delta": 0.015060548714538102,
+            "ci_low": 0.009517150499607727,
+            "ci_high": 0.020816711570655805
+          },
+          "log_loss": {
+            "delta": 0.010026162877718226,
+            "ci_low": 0.007138092042821253,
+            "ci_high": 0.012848245027233713
+          },
+          "accuracy": {
+            "delta": 0.00995534733914062,
+            "ci_low": 0.00343648307975082,
+            "ci_high": 0.016457166605621697
+          }
+        },
+        "verdict": {
+          "v1": true,
+          "v2": true,
+          "v3": true,
+          "wf_wins": 4,
+          "beats": true
+        }
+      }
+    }
+  },
+  "beats_persistence": true,
+  "beats_persistence_hour": true,
+  "conclusion": "**OUI, on bat la persistance** (logistique, lightgbm) selon les trois critères. Et on bat aussi « persistance + heure » (logistique, lightgbm) : l'apport va au-delà de la volatilité récente et de la saisonnalité horaire. Prédire l'ampleur ne dit rien du sens : la valeur pratique (taille de position, stop, choix de ne pas trader) reste à démontrer en backtest."
+}
