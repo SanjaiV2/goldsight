@@ -19,6 +19,7 @@ data/holdout/*
 
 # Expériences / modèles
 mlruns/
+mlflow.db
 mlartifacts/
 models_store/
 

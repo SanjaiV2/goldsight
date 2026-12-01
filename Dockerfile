@@ -9,6 +9,10 @@ ENV UV_COMPILE_BYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
+# libgomp1 : runtime OpenMP requis par LightGBM sous Linux
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # 1) dépendances seules (couche mise en cache tant que uv.lock ne change pas)
