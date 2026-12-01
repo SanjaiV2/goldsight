@@ -1,0 +1,27 @@
+# Installé une fois par membre : `uv run pre-commit install`
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]  # bloque un fichier de données commité par erreur
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  # ruff et black lancés depuis l'environnement uv : mêmes versions qu'en local et en CI.
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: black
+        name: black (format)
+        entry: uv run black
+        language: system
+        types: [python]
