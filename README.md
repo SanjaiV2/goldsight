@@ -17,7 +17,7 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 | 1 | Données propres, features, labels, tests anti-fuite | ✅ |
 | 2 | Baselines + LightGBM, walk-forward | ✅ verdict : ne bat pas les baselines |
 | Pivot | Ampleur du mouvement (notable / calme) vs persistance | ✅ verdict : bat la persistance (marge faible au-delà de « persistance + heure ») |
-| 3 | Seuil, frais, calibration, backtest | ⏳ |
+| 3 | Valeur pratique après frais (backtest filtre + dimensionnement) | ✅ verdict : **pas d'avantage exploitable** |
 | 4 | Robustesse, verdict intermédiaire | — |
 | 5 | Application V1 (FastAPI + React) | — |
 | 6 | Test démo 1 semaine | — |
@@ -75,6 +75,13 @@ uv run goldsight-train-magnitude --quantile 0.6   # autre définition de « nota
 uv run python -m goldsight.magnitude.ablation     # d'où vient l'avantage (train seulement)
 ```
 
+Phase 3 (backtest frais compris ; nécessite le brut ask, jusqu'au début du coffre-fort) :
+
+```bash
+uv run goldsight-fetch --source dukascopy --offer-side ask --start 2016-01-01 --end 2025-07-01
+uv run goldsight-backtest                         # ~15 s, écrit reports/phase3.md
+```
+
 ## Structure
 
 ```
@@ -106,11 +113,16 @@ src/goldsight/
     models.py        logistique (log des volatilités) et LightGBM binaires
     train.py         CLI goldsight-train-magnitude : protocole + rapport + verdict
     ablation.py      ablation post-hoc des groupes de features (train seulement)
+  backtest/
+    costs.py         spread mesuré bid/ask bougie par bougie, swap au rollover 17 h NY
+    engine.py        une position à la fois, P&L net, drawdown, aléatoire à nombre de trades égal
+    strategies.py    4 règles directionnelles simples déclarées à l'avance
+    experiment.py    CLI goldsight-backtest : filtre (a) et dimensionnement (b), verdict
   split.py           découpage chronologique purgé, garde-fou anti-coffre-fort
   dataset.py         pipeline complet, sauvegarde, load_dataset / load_holdout, CLI goldsight-build
-  backtest/  api/   (phases suivantes)
+  api/               (phase suivante)
 tests/               pytest ; `-m network` pour les tests qui touchent Internet
-reports/             rapports de résultats versionnés (phase2, magnitude, ablation)
+reports/             rapports de résultats versionnés (phase2, magnitude, ablation, phase3)
 data/raw|interim|processed|holdout       données locales (git-ignorées)
 ```
 
@@ -259,6 +271,44 @@ Ce qu'il faut en retenir honnêtement :
   utile, mais classique (esprit des modèles HAR) ;
 - prédire l'ampleur **ne dit rien du sens** : la valeur pratique (taille de position, stop,
   « ne pas trader quand c'est calme ») reste à démontrer par un backtest avec frais (phase 3).
+
+## Phase 3 : valeur pratique après frais
+
+Rapport complet : [`reports/phase3.md`](reports/phase3.md).
+
+**Coûts mesurés** : spread Dukascopy (ask − bid, bougie par bougie, 2016 → juin 2025)
+médian **1,96 bp** (0,33 $), moyen 2,30 bps, 95e centile 3,65 bps, plus large à la pause
+quotidienne (20-21 h UTC). Swap : 1,5 bp par rollover (17 h New York), ×3 le mercredi.
+Coût moyen réel par trade ≈ **2,1 à 2,5 bps**. Scénario stressé : frais ×2.
+
+**Protocole** : 4 règles directionnelles simples (tendance MM200, momentum 24 h, retour à la
+moyenne 4 h, toujours long), une position à la fois (entrée à T, sortie à T+4 h).
+Prédictions d'ampleur toujours hors échantillon : validation glissante 2018-2022 dans le
+train, puis une évaluation sur le dev-test. Modèle du pivot réutilisé sans retouche.
+8 tests principaux avec correction de Bonferroni (α = 0,05/8), critères déclarés avant.
+
+| | 2018-2022 (validation glissante) | Dev-test 2023 → juin 2025 |
+|---|---|---|
+| Gain **brut** par trade des règles | −0,03 à +0,36 bp | −0,4 à +1,7 bp (rallye du gold) |
+| Frais par trade | ≈ 2,5 bps | ≈ 2,1 bps |
+| (a) Filtre « notable » vs aléatoire à nombre de trades égal | pire ou égal pour les 4 règles (12e-51e centile) | mieux pour 3/4 sans significativité (meilleur : momentum, 88e centile, IC du gain/trade [−2,2 ; +2,7] bps) |
+| (a) Meilleur résultat net du filtre | négatif chaque année, pour chaque règle | momentum : +3,5 % sur 2,5 ans (non significatif) ; −42,5 % si frais ×2 |
+| (b) Dimensionnement ∝ 1/ampleur prédite | écart-type/trade −27 % ; drawdown non réduit | idem |
+
+**Verdict : NON, pas d'avantage exploitable après frais.** Aucun des 8 tests ne passe.
+
+- Sans information sur la direction, l'espérance brute d'un trade est ≈ 0 et les frais
+  (≈ 2 bps) la rendent négative. Savoir qu'**il va y avoir du mouvement** ne dit pas dans
+  quel sens : le filtre ne fait pas mieux que de choisir ses trades au hasard.
+- Le dimensionnement par l'ampleur prédite remplit sa fonction de **gestion du risque**
+  (écart-type par trade −27 %, contre −5 à −12 % avec l'ATR) mais ne change ni le signe
+  de l'espérance ni le drawdown, qui est dicté par l'accumulation des frais.
+- **Correction de méthode consignée** : la première exécution comparait le filtre à un
+  hasard gardant la même *proportion de signaux*, qui prenait ~40 % de trades en plus et
+  payait donc plus de frais ; le filtre le « battait » mécaniquement. Corrigé (même
+  *nombre de trades*) avant toute conclusion ; aucun modèle ni réglage modifié.
+- Conformément à CLAUDE.md §9 : **pas d'argent réel**. Le coffre-fort reste scellé ; il n'y
+  a rien à confirmer dessus tant qu'aucune stratégie ne passe les critères en dev.
 
 ## 🔒 Le coffre-fort (holdout)
 
