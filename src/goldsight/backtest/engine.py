@@ -129,22 +129,25 @@ def mean_net_ci(
 
 
 def random_same_frequency(
-    samples: pd.DataFrame,
-    direction: np.ndarray,
-    pass_rate: float,
-    long_net: np.ndarray,
-    short_net: np.ndarray,
+    opportunity_net: np.ndarray,
+    n_trades: int,
     n_sims: int = 300,
     seed: int = 0,
 ) -> np.ndarray:
-    """Gains nets totaux (%) d'un filtre ALÉATOIRE qui laisse passer la même proportion de
-    signaux que le filtre testé. Même règle directionnelle, mêmes frais, même moteur."""
+    """Gains nets totaux (%) de stratégies ALÉATOIRES prenant EXACTEMENT `n_trades` trades,
+    tirés au hasard parmi les opportunités de la même règle (les trades non chevauchants de
+    « trader tout le temps »). Même règle, mêmes frais, même nombre de trades : seule la
+    sélection des moments diffère.
+
+    NB : on égalise le nombre de TRADES, pas la proportion de signaux gardés. Avec une seule
+    position à la fois, un filtre aléatoire gardant 63 % des signaux prend presque autant de
+    trades que « tout le temps » (il retrouve vite un signal), donc paie beaucoup plus de
+    frais : la comparaison serait biaisée en faveur de tout filtre sélectif.
+    """
     rng = np.random.default_rng(seed)
-    nxt = next_entry_index(samples)
-    has_dir = np.asarray(direction) != 0
+    net = np.asarray(opportunity_net, dtype=float)
+    k = min(int(n_trades), len(net))
     totals = np.empty(n_sims)
-    for k in range(n_sims):
-        gate = has_dir & (rng.random(len(samples)) < pass_rate)
-        res = run_backtest(samples, direction, gate, long_net, short_net, next_idx=nxt)
-        totals[k] = res.metrics["total_net_pct"]
+    for i in range(n_sims):
+        totals[i] = net[rng.choice(len(net), size=k, replace=False)].sum() * 100
     return totals

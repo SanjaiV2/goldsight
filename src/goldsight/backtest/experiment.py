@@ -165,7 +165,10 @@ def evaluate_rule(
     filt = bt(has_dir & (p > FILTER_THRESHOLD))
     calm = bt(has_dir & (p <= FILTER_THRESHOLD))
     pass_rate = float(np.mean(p[has_dir] > FILTER_THRESHOLD))
-    rnd = random_same_frequency(s, direction, pass_rate, ln, sn, n_sims=n_random, seed=seed)
+    n_filter = int(filt.metrics["n_trades"])
+    rnd = random_same_frequency(
+        always.trades["net"].to_numpy(), n_filter, n_sims=n_random, seed=seed
+    )
     out["a"] = {
         "always": always.metrics,
         "filter": filt.metrics,
@@ -173,6 +176,7 @@ def evaluate_rule(
         "always_2x": bt(has_dir, two_x=True).metrics,
         "filter_2x": bt(has_dir & (p > FILTER_THRESHOLD), two_x=True).metrics,
         "pass_rate": pass_rate,
+        "random_trades_per_year": n_filter / years,
         "random_mean": float(rnd.mean()),
         "random_quantile": float(np.quantile(rnd, 1 - ALPHA)),
         "random_percentile": float(np.mean(rnd < filt.metrics["total_net_pct"])),
@@ -277,6 +281,15 @@ def write_report(s: dict[str, Any], path: Path) -> None:
         "- Swap : 1,5 bp par rollover franchi (17 h New York), ×3 le mercredi, longs et shorts.",
         "- Scénario stressé : tous les frais ×2 (compte retail « standard »).",
         "",
+        "## Correction de méthode (avant conclusion)",
+        "",
+        "Première exécution : « aléatoire de même fréquence » gardait au hasard la même "
+        "**proportion de signaux** que le filtre. Avec une seule position à la fois, ce hasard "
+        "prenait ~40 % de trades en plus que le filtre, donc payait plus de frais : le filtre le "
+        "« battait » mécaniquement. L'intention déclarée étant la même fréquence de trades, "
+        "l'aléatoire tire désormais **exactement le même nombre de trades** que le filtre parmi "
+        "les opportunités de la règle. Aucun modèle ni réglage n'a été modifié.",
+        "",
         "## Critères (déclarés avant l'exécution)",
         "",
         "```",
@@ -308,7 +321,8 @@ def write_report(s: dict[str, Any], path: Path) -> None:
                     f"| {m['max_dd_pct']:.1f} % | {_n(m.get('sharpe'))} |"
                 )
             lines.append(
-                f"| {rule} | aléatoire même fréq. ({a['pass_rate']:.0%} des signaux) | | | | "
+                f"| {rule} | aléatoire, même nombre de trades | {a['random_trades_per_year']:.0f} | | "
+                f"{a['random_mean'] / max(a['filter']['n_trades'], 1) * 100:+.2f} | "
                 f"moy. {a['random_mean']:+.1f} % (filtre au {a['random_percentile']:.0%} centile) | | |"
             )
         lines += [

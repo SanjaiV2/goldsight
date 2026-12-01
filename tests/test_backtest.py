@@ -120,15 +120,23 @@ def test_pnl_drawdown_et_serie_de_pertes() -> None:
     assert res.metrics["mean_cost_bps"] == pytest.approx(1.0)
 
 
-def test_aleatoire_meme_frequence() -> None:
-    rng = np.random.default_rng(0)
-    r = rng.normal(0, 0.002, 400)
-    s = _hourly(400, r)
-    d = np.ones(400, dtype=int)
-    full = run_backtest(s, d, np.ones(400, dtype=bool), r, -r).metrics["total_net_pct"]
-    sims = random_same_frequency(s, d, 1.0, r, -r, n_sims=5)
-    assert np.allclose(sims, full)  # laisser passer 100 % = trader tout le temps
-    assert np.std(random_same_frequency(s, d, 0.3, r, -r, n_sims=20)) > 0
+def test_aleatoire_meme_nombre_de_trades() -> None:
+    net = np.array([0.01, -0.01, 0.02, -0.02, 0.0])
+    sims = random_same_frequency(net, 5, n_sims=3)
+    assert np.allclose(sims, 0.0)  # tous les trades → total identique à chaque tirage
+    sims = random_same_frequency(net, 2, n_sims=200, seed=1)
+    assert sims.min() >= (-0.03) * 100 - 1e-9 and sims.max() <= 0.03 * 100 + 1e-9
+    assert abs(sims.mean() - 2 * net.mean() * 100) < 0.3  # espérance = k × moyenne
+
+
+def test_filtre_selectif_ne_bat_pas_le_hasard_par_simple_economie_de_frais() -> None:
+    """Le biais corrigé : un filtre qui ne fait que trader MOINS ne doit pas battre un hasard
+    à nombre de trades égal (mêmes trades en moyenne, même coût par trade)."""
+    rng = np.random.default_rng(3)
+    net = rng.normal(0, 0.002, 5000) - 0.0002  # aucune information, coût 2 bps
+    chosen = net[rng.random(5000) < 0.3]  # « filtre » aléatoire : 30 % des trades
+    sims = random_same_frequency(net, len(chosen), n_sims=300)
+    assert 0.01 < np.mean(sims < chosen.sum() * 100) < 0.99
 
 
 def test_regles_directionnelles() -> None:
