@@ -19,8 +19,8 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 | Pivot | Ampleur du mouvement (notable / calme) vs persistance | ✅ verdict : bat la persistance (marge faible au-delà de « persistance + heure ») |
 | 3 | Valeur pratique après frais (backtest filtre + dimensionnement) | ✅ verdict : **pas d'avantage exploitable** |
 | 4 | Robustesse, verdict intermédiaire | — |
-| 5 | Application V1 (FastAPI + React) | — |
-| 6 | Test démo 1 semaine | — |
+| 5 | Application : radar de volatilité (FastAPI + React), journal, résolution auto | ✅ |
+| 6 | Test en direct 7 jours (calibration live) | ⏳ à lancer depuis l'appli |
 
 ## Démarrage
 
@@ -118,11 +118,16 @@ src/goldsight/
     engine.py        une position à la fois, P&L net, drawdown, aléatoire à nombre de trades égal
     strategies.py    4 règles directionnelles simples déclarées à l'avance
     experiment.py    CLI goldsight-backtest : filtre (a) et dimensionnement (b), verdict
+  radar/
+    model.py         modèle de production + vérification de calibration (goldsight-train-radar)
+    live.py          bougies Dukascopy en direct, closes uniquement, features de la dernière
+    journal.py       journal PostgreSQL, résolution T+4 h, test 7 jours, bilan verrouillé
+    api.py           FastAPI + APScheduler + service de l'interface (goldsight-radar)
   split.py           découpage chronologique purgé, garde-fou anti-coffre-fort
   dataset.py         pipeline complet, sauvegarde, load_dataset / load_holdout, CLI goldsight-build
-  api/               (phase suivante)
 tests/               pytest ; `-m network` pour les tests qui touchent Internet
 reports/             rapports de résultats versionnés (phase2, magnitude, ablation, phase3)
+frontend/            interface React + TypeScript + Vite + Tailwind (Lightweight Charts)
 data/raw|interim|processed|holdout       données locales (git-ignorées)
 ```
 
@@ -309,6 +314,63 @@ train, puis une évaluation sur le dev-test. Modèle du pivot réutilisé sans r
   *nombre de trades*) avant toute conclusion ; aucun modèle ni réglage modifié.
 - Conformément à CLAUDE.md §9 : **pas d'argent réel**. Le coffre-fort reste scellé ; il n'y
   a rien à confirmer dessus tant qu'aucune stratégie ne passe les critères en dev.
+
+## Application : radar de volatilité du gold
+
+Puisque rien ne survit aux frais en trading (phase 3), l'appli est un **outil de risque** : elle
+affiche la probabilité calibrée d'un **mouvement notable** (> 0,161 % en 4 h, dans un sens
+ou dans l'autre) — **jamais une direction, aucun conseil d'achat ou de vente**.
+
+### Lancer l'appli
+
+Prérequis : données téléchargées et jeu construit (voir *Démarrage*), puis le modèle :
+
+```bash
+uv run goldsight-train-radar        # entraîne + vérifie la calibration → models_store/radar.joblib
+```
+
+**Avec Docker (recommandé)** — PostgreSQL + API + interface dans un seul service :
+
+```bash
+docker compose up -d --build        # http://localhost:8000
+docker compose logs -f app          # suivre la tâche horaire
+docker compose down                 # arrêter (le journal reste dans le volume pgdata)
+```
+
+**Sans Docker (développement)** :
+
+```bash
+docker compose up -d db                                 # PostgreSQL sur localhost:5433
+uv run goldsight-radar                                  # API sur http://127.0.0.1:8000
+cd frontend && npm install && npm run dev               # interface sur http://localhost:5173
+```
+
+Variables utiles : `RADAR_AUTO_PREDICT=0` (pas de prévision horaire automatique, seulement à
+l'affichage), `RADAR_SCHEDULER=0` (pas de tâche horaire), `RADAR_PORT`.
+
+### Ce que fait l'appli
+
+- **Direct** : récupère les bougies H1 Dukascopy (même source que l'entraînement), garde
+  uniquement les bougies **closes**, calcule les 18 features « volatilité + heure », renvoie
+  P(notable) et la référence « persistance » (ATR 14 h). Pas de prévision marché fermé.
+- **Journal (PostgreSQL)** : une ligne par bougie (affichage ou tâche horaire), jamais
+  rétroactive, jamais sur la période du coffre-fort.
+- **Résolution automatique (APScheduler, chaque heure à hh:03)** : close réel de la bougie
+  T+4 h (horodatage exact) → ampleur, notable/calme réalisé ; bougie absente → « non comptée ».
+- **Test 7 jours** : bouton de lancement, compte à rebours « J+3 / 7 », **bilan verrouillé**
+  (HTTP 423) jusqu'à la fin ; bilan = Brier modèle vs persistance vs « toujours 50 % »,
+  calibration, décisions justes.
+- **Tableau de bord** : jauge, graphique (clôtures, pas de chandeliers vert/rouge pour ne pas
+  suggérer de direction), journal prédiction vs réalité, **courbe de calibration en direct**.
+
+### Modèle de production
+
+LightGBM (7 feuilles, 500 arbres) sur les 18 features « volatilité + heure », entraîné sur
+toute la période de développement (≤ juin 2025). Calibration vérifiée hors échantillon
+(validation glissante annuelle 2019 → juin 2025) : AUC 0,686 (persistance 0,589),
+ECE **0,014**. Une calibration de Platt a été testée honnêtement (apprise sur les années
+passées seulement) : elle **dégradait** l'ECE (0,018) → règle déclarée : non retenue, la sortie
+brute (vérifiée calibrée) est utilisée. AUC par année : 0,65 à 0,70, stable.
 
 ## 🔒 Le coffre-fort (holdout)
 
