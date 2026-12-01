@@ -34,6 +34,7 @@ goldsight-fetch = "goldsight.data.fetch:main"
 goldsight-build = "goldsight.dataset:main"
 goldsight-train = "goldsight.models.train:main"
 goldsight-train-magnitude = "goldsight.magnitude.train:main"
+goldsight-backtest = "goldsight.backtest.experiment:main"
 
 [build-system]
 requires = ["uv_build>=0.11.30,<0.12.0"]

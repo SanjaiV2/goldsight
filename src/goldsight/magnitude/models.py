@@ -80,3 +80,13 @@ MODEL_FAMILIES = {
     "logistique": (make_logistic_binary, LOGISTIC_GRID),
     "lightgbm": (make_lightgbm_binary, LIGHTGBM_GRID),
 }
+
+
+def make_lightgbm_regressor(**params: Any) -> Any:
+    """Variante (b) : régression de log(ampleur), mêmes réglages prudents que le classifieur."""
+    from lightgbm import LGBMRegressor
+
+    base = make_lightgbm([], **params).get_params()
+    base.update({"objective": "regression"})
+    base.pop("class_weight", None)
+    return LGBMRegressor(**base)
