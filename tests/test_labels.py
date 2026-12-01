@@ -75,3 +75,9 @@ def test_horizon_configurable(gold_bars: pd.DataFrame) -> None:
 def test_refuse_index_non_trie(gold_bars: pd.DataFrame) -> None:
     with pytest.raises(ValueError):
         make_labels(gold_bars.iloc[::-1])
+
+
+def test_ampleur_du_mouvement(gold_bars: pd.DataFrame) -> None:
+    labels = make_labels(gold_bars)
+    assert (labels["move_abs"] == labels["future_return"].abs()).all()
+    assert (labels["move_abs"] >= 0).all()

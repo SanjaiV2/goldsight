@@ -40,7 +40,8 @@ def make_labels(
 ) -> pd.DataFrame:
     """Une ligne par bougie T dont la bougie T+horizon existe ; les autres sont abandonnées.
 
-    Colonnes : target_time, close, close_future, future_return, label, label_code.
+    Colonnes : target_time, close, close_future, future_return, move_abs, label,
+    label_code.
     """
     if not bars.index.is_unique or not bars.index.is_monotonic_increasing:
         raise ValueError("Index des bougies non trié ou avec doublons.")
@@ -59,6 +60,8 @@ def make_labels(
     )
     out = out[out["close_future"].notna()].copy()
     out["future_return"] = out["close_future"] / out["close"] - 1
+    # ampleur du mouvement (pivot « notable / calme ») — cible de régression pour plus tard
+    out["move_abs"] = out["future_return"].abs()
     out["label"] = classify_return(out["future_return"], threshold)
     out["label_code"] = out["label"].map(LABEL_CODES).astype("int8")
     return out
