@@ -41,6 +41,8 @@ goldsight-train-magnitude = "goldsight.magnitude.train:main"
 goldsight-backtest = "goldsight.backtest.experiment:main"
 goldsight-train-radar = "goldsight.radar.model:main"
 goldsight-radar = "goldsight.radar.api:main"
+goldsight-train-paper-sizer = "goldsight.paper.sizer:main"
+goldsight-paper-report = "goldsight.paper.report:main"
 
 [build-system]
 requires = ["uv_build>=0.11.30,<0.12.0"]
