@@ -195,10 +195,31 @@ def _flag(name: str, default: str = "1") -> bool:
     return os.environ.get(name, default).strip() not in {"0", "false", "False", ""}
 
 
+def _default_paper(service: RadarService) -> Any:
+    """Module de trading papier (goldsight.paper), branché à côté du radar sans le modifier.
+    Désactivable avec PAPER_TRADING=0."""
+    if not _flag("PAPER_TRADING"):
+        return None
+    from goldsight.paper.rules import PaperConfig
+    from goldsight.paper.service import PaperService
+    from goldsight.paper.sizer import load_sizer, sizer_path
+
+    model_path = Path(os.environ.get("RADAR_MODEL_PATH", MODEL_PATH))
+    return PaperService(
+        model=service.model,
+        provider=service.provider,
+        sessions=service.sessions,
+        default_config=PaperConfig.from_env(),
+        sizer=load_sizer(sizer_path(model_path)),
+        clock=service.clock,
+    )
+
+
 def create_app(
     service: RadarService | None = None,
     start_scheduler: bool | None = None,
     frontend_dist: Path | None = None,
+    paper: Any = "auto",
 ) -> FastAPI:
     if service is None:
         service = RadarService(
@@ -206,6 +227,12 @@ def create_app(
             provider=DukascopyProvider(),
             sessions=make_session_factory(DATABASE_URL),
         )
+    if paper == "auto":
+        try:
+            paper = _default_paper(service)
+        except Exception:  # le trading papier ne doit jamais empêcher le radar de démarrer
+            logger.exception("Trading papier désactivé (échec d'initialisation)")
+            paper = None
     run_scheduler = _flag("RADAR_SCHEDULER") if start_scheduler is None else start_scheduler
     auto = _flag("RADAR_AUTO_PREDICT")
 
@@ -222,8 +249,19 @@ def create_app(
                 max_instances=1,
                 coalesce=True,
             )
+            if paper is not None:
+                # une minute après le radar : même source (cache), tables séparées
+                scheduler.add_job(
+                    paper.hourly_cycle,
+                    CronTrigger(minute=4),
+                    id="cycle_trading_papier",
+                    max_instances=1,
+                    coalesce=True,
+                )
             scheduler.start()
             service.hourly_cycle(auto)
+            if paper is not None:
+                paper.hourly_cycle()  # rattrapage au démarrage, comme le radar
         yield
         if scheduler is not None:
             scheduler.shutdown(wait=False)
@@ -287,6 +325,9 @@ def create_app(
                 423,
                 {"message": str(exc), "ends_at": exc.ends_at.isoformat() if exc.ends_at else None},
             ) from exc
+
+    if paper is not None:
+        app.include_router(paper.router())
 
     dist = frontend_dist or Path(
         os.environ.get("FRONTEND_DIST", PROJECT_ROOT / "frontend" / "dist")
