@@ -3,10 +3,13 @@ import { api, type Calibration, type Candle, type JournalRow, type Radar, type T
 import { CalibrationChart } from './components/CalibrationChart'
 import { Gauge } from './components/Gauge'
 import { JournalTable } from './components/JournalTable'
+import { PaperPage } from './components/PaperPage'
 import { PriceChart } from './components/PriceChart'
 import { TestPanel } from './components/TestPanel'
 
 const REFRESH_MS = 60_000
+type Tab = 'radar' | 'papier'
+const tabFromHash = (): Tab => (window.location.hash === '#papier' ? 'papier' : 'radar')
 
 export default function App() {
   const [radar, setRadar] = useState<Radar | null>(null)
@@ -15,6 +18,13 @@ export default function App() {
   const [test, setTest] = useState<TestState | null>(null)
   const [calibration, setCalibration] = useState<Calibration | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>(tabFromHash)
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   const refresh = useCallback(async () => {
     try {
@@ -48,6 +58,16 @@ export default function App() {
         </span>
       </header>
 
+      <nav className="flex gap-1 border-b border-line text-sm" aria-label="Sections">
+        {([['radar', 'Radar de volatilité'], ['papier', 'Trading papier']] as const).map(([k, label]) => (
+          <a key={k} href={`#${k}`} aria-current={tab === k ? 'page' : undefined}
+            className={`-mb-px border-b-2 px-3 py-2 ${tab === k ? 'border-series font-medium' : 'border-transparent text-ink-2 hover:text-ink'}`}>
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      {tab === 'papier' ? <PaperPage /> : (<>
       <div role="note" className="rounded-xl border border-line bg-warn-bg px-5 py-3 text-warn-ink">
         <strong>⚠️ Prévision de volatilité, pas de direction.</strong> Ce radar estime seulement si le
         gold va beaucoup bouger (à la hausse <em>ou</em> à la baisse) dans les 4 prochaines heures.
@@ -99,6 +119,7 @@ export default function App() {
         (2016-2022). Probabilités issues d'un modèle LightGBM dont la calibration a été vérifiée
         hors échantillon ; le vrai juge est la courbe de calibration en direct ci-dessus.
       </footer>
+      </>)}
     </div>
   )
 }
