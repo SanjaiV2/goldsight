@@ -20,7 +20,8 @@ Le cahier des charges complet est dans [`CLAUDE.md`](CLAUDE.md).
 | 3 | Valeur pratique après frais (backtest filtre + dimensionnement) | ✅ verdict : **pas d'avantage exploitable** |
 | 4 | Robustesse, verdict intermédiaire | — |
 | 5 | Application : radar de volatilité (FastAPI + React), journal, résolution auto | ✅ |
-| 6 | Test en direct 7 jours (calibration live) | ⏳ à lancer depuis l'appli |
+| 6 | Test en direct 7 jours (calibration live) | ⏳ en cours |
+| 6 bis | Trading papier en direct (règle simulée, frais, verdict 7 jours) | ✅ module prêt |
 
 ## Démarrage
 
@@ -118,6 +119,7 @@ src/goldsight/
     engine.py        une position à la fois, P&L net, drawdown, aléatoire à nombre de trades égal
     strategies.py    4 règles directionnelles simples déclarées à l'avance
     experiment.py    CLI goldsight-backtest : filtre (a) et dimensionnement (b), verdict
+  paper/             trading papier en direct (règle, frais, journal, verdict, API, rapport)
   radar/
     model.py         modèle de production + vérification de calibration (goldsight-train-radar)
     live.py          bougies Dukascopy en direct, closes uniquement, features de la dernière
@@ -371,6 +373,46 @@ toute la période de développement (≤ juin 2025). Calibration vérifiée hors
 ECE **0,014**. Une calibration de Platt a été testée honnêtement (apprise sur les années
 passées seulement) : elle **dégradait** l'ECE (0,018) → règle déclarée : non retenue, la sortie
 brute (vérifiée calibrée) est utilisée. AUC par année : 0,65 à 0,70, stable.
+
+## Trading papier en direct (onglet « Trading papier »)
+
+Tester **en direct, sans argent réel**, si une règle simple est rentable après frais. Module
+`src/goldsight/paper/`, branché à côté du radar : ses propres tables (`paper_sessions`,
+`paper_decisions`), sa propre session de 7 jours, son propre verdict verrouillé. Le radar, son
+journal et son test de calibration ne sont pas modifiés (`PAPER_TRADING=0` le désactive).
+
+**Règle** (réglable au lancement puis **figée** dans la session) : à chaque bougie H1 close, si
+P(notable) ≥ **60 %**, position simulée dans le sens du rendement des **24** dernières bougies
+(la règle `momentum_24h` de la phase 3), entrée au close de T, sortie au close de T+4 h, **une
+position à la fois**. Taille `fixe`, ou `vol_inverse` / `vol_proportionnelle` (ampleur
+prédite, bornée à [0,25 ; 4], exposition moyenne ≈ 1).
+
+**Frais** : spread **1,96 bp** (médiane mesurée en phase 3) + swap 1,5 bp par rollover
+(17 h New York, ×3 le mercredi). Le journal affiche le brut ET le net.
+
+**Honnêteté** :
+- chaque bougie close est journalisée, tradée ou non : le P&L hypothétique des bougies non
+  tradées sert de réservoir pour l'**aléatoire au même nombre de trades** (même règle, mêmes
+  frais, seul le choix des moments diffère) ;
+- jamais de décision avant le direct (coffre-fort), ni plus d'1 h après la clôture de la
+  bougie ; rattrapage au démarrage dans cette limite ; résolution automatique à hh:04 ;
+- bougie T+4 h absente → `non_comptee`, comme à l'entraînement ;
+- verdict verrouillé (HTTP 423) 7 jours ; critères déclarés dans `paper/journal.py` :
+  P1 net > 0, P2 > 95e centile de l'aléatoire, P3 net > 0 avec frais ×2, P4 ≥ 30 trades.
+
+```bash
+uv run goldsight-train-paper-sizer   # (option taille selon la volatilité) → models_store/ + MLflow
+docker compose up -d --build app     # prise en compte du module (redémarre l'API ~1 min)
+uv run goldsight-paper-report        # après les 7 jours : reports/paper.md + run MLflow
+```
+
+Modèle d'ampleur (taille) : LightGBM sur log |rendement 4 h|, 18 features du radar ; hors
+échantillon 2019 → juin 2025 : Spearman **0,394** contre 0,200 pour la persistance (ATR 14 h) ;
+ampleur typique 0,144 %. Ne décide ni du sens ni de l'entrée.
+
+> La phase 3 a montré, sur plusieurs années hors échantillon, qu'aucune règle de ce type ne
+> survit aux frais. Ce module le vérifie en direct ; 7 jours (~20-40 trades) ne prouvent rien
+> dans un sens comme dans l'autre. **Pas d'argent réel** (CLAUDE.md §9).
 
 ## 🔒 Le coffre-fort (holdout)
 
