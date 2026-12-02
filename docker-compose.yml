@@ -27,6 +27,13 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-goldsight}:${POSTGRES_PASSWORD:-goldsight}@db:5432/${POSTGRES_DB:-goldsight}
       GOLDSIGHT_DATA_DIR: /app/data
       RADAR_AUTO_PREDICT: ${RADAR_AUTO_PREDICT:-1}  # prévision automatique chaque heure
+      # trading papier (réglages par défaut, figés au lancement de chaque session)
+      PAPER_TRADING: ${PAPER_TRADING:-1}
+      PAPER_THRESHOLD: ${PAPER_THRESHOLD:-0.60}
+      PAPER_LOOKBACK: ${PAPER_LOOKBACK:-24}
+      PAPER_SIZING: ${PAPER_SIZING:-fixe}
+      PAPER_SPREAD_BPS: ${PAPER_SPREAD_BPS:-1.96}
+      PAPER_SWAP_BPS: ${PAPER_SWAP_BPS:-1.5}
     ports:
       - "${RADAR_PORT:-8000}:8000"
     volumes:
